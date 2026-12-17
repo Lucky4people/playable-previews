@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>PlayableMagic demo</title>
+
+<script id="pm-params" type="application/json">{"choices":3,"handIdleMs":3000,"resultMs":2000,"startGlory":60,"bad":false,"storeAndroid":"https://play.google.com/store/apps/details?id=com.example.demo","storeIos":"https://apps.apple.com/app/id000000000","network":"dev"}</script>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2B1E3A; touch-action: none;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-user-select: none; user-select: none; }
+  /* фон на весь екран (bleed) */
+  #bg { position: fixed; inset: 0; background: radial-gradient(120% 80% at 50% 30%, #6B4A8F, #2B1E3A); }
+  /* усе інтерактивне живе в безпечній зоні, яку рахує рантайм */
+  #safe { position: fixed; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+  .landscape #safe { flex-direction: row; }
+  #hud { position: fixed; left: 0; right: 0; display: flex; justify-content: center; }
+  #glory { width: 50%; height: calc(var(--S) * 0.035); border-radius: 999px; background: rgba(0,0,0,.35); overflow: hidden; }
+  #glory i { display: block; height: 100%; background: linear-gradient(90deg, #F4C542, #FFE48A); transition: width .4s; }
+  #question { color: #fff; text-align: center; font-weight: 700; font-size: calc(var(--S) * 0.06);
+    text-shadow: 0 2px 0 rgba(0,0,0,.4); padding: 0 4%; }
+  #options { display: flex; justify-content: space-between; width: 100%; color: #fff; font-weight: 700;
+    font-size: calc(var(--S) * 0.045); }
+  #options span { padding: calc(var(--S)*0.02) calc(var(--S)*0.03); border-radius: 12px; background: rgba(0,0,0,.3); }
+  #slider { position: relative; width: 100%; height: calc(var(--S) * 0.2); }
+  #track { position: absolute; left: 0; right: 0; top: 50%; height: calc(var(--S) * 0.03); margin-top: calc(var(--S) * -0.015);
+    border-radius: 999px; background: rgba(255,255,255,.25); }
+  #knob { position: absolute; top: 50%; left: 50%; width: calc(var(--S) * 0.17); height: calc(var(--S) * 0.17);
+    margin: calc(var(--S) * -0.085) 0 0 calc(var(--S) * -0.085); border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #FFF6D6, #F4C542 60%, #B8860B); box-shadow: 0 6px 0 rgba(0,0,0,.3); cursor: grab; }
+  #cta { border: 0; border-radius: 999px; background: #3DD68C; color: #0B2A1A; font-weight: 800;
+    font-size: calc(var(--S) * 0.055); height: calc(var(--S) * 0.15); min-width: 60%; padding: 0 6%; box-shadow: 0 6px 0 #1E8F57; }
+  .landscape #cta { min-width: 0; width: 30%; }
+  #result { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; color: #fff;
+    font-weight: 800; font-size: calc(var(--S) * 0.12); text-shadow: 0 3px 0 rgba(0,0,0,.5); pointer-events: none; }
+  #end { position: fixed; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 4%;
+    background: rgba(20,12,30,.82); color: #fff; }
+  #end h1 { margin: 0; font-size: calc(var(--S) * 0.1); }
+  #endcta { border: 0; border-radius: 999px; background: #3DD68C; color: #0B2A1A; font-weight: 800;
+    font-size: calc(var(--S) * 0.06); height: calc(var(--S) * 0.16); width: 70%; }
+  .landscape #endcta { width: 40%; }
+  .col > * { flex-shrink: 0; }
+  .col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--S) * 0.03); width: 100%; }
+  .col.top { flex: 1 1 auto; }
+  .col.bottom { flex: 0 0 auto; justify-content: flex-end; }
+  .landscape .col { height: 100%; }
+  .landscape .col.top, .landscape .col.bottom { flex: 1 1 0; justify-content: center; }
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="hud"><div id="glory" data-pm-target="glory" data-pm-role="hud"><i></i></div></div>
+<div id="safe">
+  <div class="col top">
+    <div id="question">Скарбниця порожня. Що робимо?</div>
+  </div>
+  <div class="col bottom">
+    <div id="options"><span id="optL">Податки</span><span id="optR">Бенкет</span></div>
+    <div id="slider" data-pm-target="slider" data-pm-role="mechanic"><div id="track"></div><div id="knob" data-pm-target="knob" data-pm-role="secondary"></div></div>
+    <button id="cta" data-pm-target="cta" data-pm-role="cta">Грати</button>
+  </div>
+</div>
+<div id="result"></div>
+<div id="end"><h1>Королівство твоє!</h1><button id="endcta" data-pm-target="endcta" data-pm-role="cta">Грати безкоштовно</button></div>
+<script>window.PM_NETWORK = { name: 'dev', open: function (u) { console.info('[PM dev] store →', u); } };</script>
+<script>"use strict";(()=>{function E(e,t){let n=Math.min(e,t),o=t>=e,a=n/1080,l=.161*n,d=o?.161*n:.28*n,r=o?.025*e:.07*e,i=.139*n,s=l+(o?.05*t:.03*t),g=o?Math.max(d,.22*t):.34*n,h=o?.06*e:.1*e,u=[{x:0,y:0,w:e,h:l},{x:0,y:t-d,w:e,h:d},{x:0,y:0,w:r,h:t},{x:e-r,y:0,w:r,h:t},{x:0,y:0,w:i,h:i},{x:e-i,y:0,w:i,h:i}],c=[{x:0,y:l,w:e,h:s-l},{x:0,y:t-g,w:e,h:g-d},{x:r,y:0,w:h-r,h:t},{x:e-h,y:0,w:h-r,h:t}],w={x:h,y:s,w:e-2*h,h:t-s-g};return{width:e,height:t,orientation:o?"portrait":"landscape",k:a,hard:u,caution:c,safe:w}}var N=performance.now(),C=()=>Math.round(performance.now()-N);function j(){let e=document.getElementById("pm-params");if(!e)return{};try{return JSON.parse(e.textContent||"{}")}catch(t){return{}}}var p=j(),I=[],R={};function m(e,t){I.push({t:C(),name:e,data:t}),(R[e]||[]).forEach(n=>{try{n(t)}catch(o){console.error(o)}})}function D(e,t){(R[e]||(R[e]=[])).push(t)}var Q={name:"dev",open:e=>{console.info("[PM] store open \u2192",e)}};function A(){return window.PM_NETWORK||Q}var x=0,y=null,T,$=[];function L(){T&&clearTimeout(T);for(let e of $)T=window.setTimeout(e.fn,e.ms)}function V(e){x++,y=e.target,x===1&&m("first_interaction"),m("tap",{n:x}),k.unlock(),L()}window.addEventListener("pointerdown",V,{capture:!0,passive:!0});var P=[];function q(){let e=navigator.userAgent,t=/iPhone|iPad|iPod|Macintosh/.test(e)&&"ontouchend"in document;return String((t?p.storeIos:p.storeAndroid)||p.storeAndroid||p.storeIos||"")}function K(e="cta"){var a;let t=!!((a=y==null?void 0:y.closest)!=null&&a.call(y,'[data-pm-role="cta"]')),n=!0,o="ok";return x===0?(n=!1,o="no-interaction"):x===1&&!t&&(n=!1,o="first-tap-gameplay"),P.push({t:C(),allowed:n,reason:o}),m(n?"cta_click":"cta_blocked",{source:e,reason:o}),n&&A().open(q()),n}var k=(()=>{let e=null,t=!1,n=!1,o=!1,a={},l={};async function d(r,i){if(!e)return;let s=await fetch(i).then(g=>g.arrayBuffer());a[r]=await e.decodeAudioData(s)}return{load(r,i){l[r]=i,e&&d(r,i)},unlock(){if(t)return;t=!0;let r=window.AudioContext||window.webkitAudioContext;if(r){e=new r,e.resume();for(let[i,s]of Object.entries(l))d(i,s)}},play(r,i=1){if(!t){o=!0;return}if(n||!e||!a[r])return;let s=e.createBufferSource(),g=e.createGain();g.gain.value=i,s.buffer=a[r],s.connect(g).connect(e.destination),s.start()},setMuted(r){n=r,e&&(r?e.suspend():e.resume())},get state(){var r;return{unlocked:t,muted:n,playedBeforeGesture:o,ctx:(r=e==null?void 0:e.state)!=null?r:"none"}}}})();function W(e){k.setMuted(!e),m(e?"visible":"hidden")}document.addEventListener("visibilitychange",()=>W(document.visibilityState==="visible"));var O=[];function J(e){let t=e.getBoundingClientRect(),n=getComputedStyle(e);return t.width===0||t.height===0||n.visibility==="hidden"||n.display==="none"?null:{x:t.left,y:t.top,w:t.width,h:t.height}}function Z(){return[...Array.from(document.querySelectorAll("[data-pm-target]")).filter(t=>!t.closest('[inert],[aria-hidden="true"]')).map(t=>({name:t.getAttribute("data-pm-target"),role:t.getAttribute("data-pm-role")||"mechanic",rect:()=>J(t),el:t})),...O]}function U(e){return Z().find(t=>t.name===e)}function X(e,t,n){O.push({name:e,role:t,rect:n})}var M=[];function Y(e){return M.push(e),()=>{let t=M.indexOf(e);t>=0&&M.splice(t,1)}}var _=(()=>{let e=null,t=null,n={x:.3,y:.1},o=.13,a=null,l={x:.5,y:.5},d=0,r=!1,i=null;function s(){e||(e=document.createElement("div"),e.setAttribute("data-pm-hand",""),Object.assign(e.style,{position:"fixed",left:"0",top:"0",pointerEvents:"none",zIndex:"2147483000",display:"none",willChange:"transform"}),document.body.appendChild(e))}function g(){if(!e||!t||!a)return;let u=U(a),c=u==null?void 0:u.rect();if(!c){e.style.display="none",i=null;return}let w=Math.min(innerWidth,innerHeight),f=o*w,v=f*(t.naturalHeight||1)/(t.naturalWidth||1),S=c.x+c.w*l.x,H=c.y+c.h*l.y;t.style.width=`${f}px`,t.style.height=`${v}px`,t.style.transformOrigin=`${n.x*100}% ${n.y*100}%`,e.style.transform=`translate(${S-n.x*f}px, ${H-n.y*v}px)`,e.style.display="block",i={x:S,y:H}}function h(){for(let u of M.slice())try{u(performance.now())}catch(c){console.error(c)}g(),d=requestAnimationFrame(h)}return{setup(u,c={x:.3,y:.1},w=.13){s(),n=c,o=w;let f=document.createElement("img");f.src=u,f.alt="",f.draggable=!1,f.style.display="block",f.style.animation="pm-hand-tap 0.9s ease-in-out infinite",e.innerHTML="",e.appendChild(f),t=f;let v=document.createElement("style");v.textContent="@keyframes pm-hand-tap{0%,100%{transform:scale(1)}50%{transform:scale(0.88)}}",document.head.appendChild(v)},show(u,c={x:.5,y:.5}){s(),a=u,l=c,r=!0,cancelAnimationFrame(d),h(),m("hand_show",{target:u})},hide(){r&&(r=!1,a=null,cancelAnimationFrame(d),e&&(e.style.display="none"),i=null,m("hand_hide"))},get state(){return{visible:r,target:a,hotspot:i}}}})();function G(e,t){$.length=0,$.push({ms:e,fn:t}),L()}function z(){$.length=0,T&&clearTimeout(T)}var B="boot",b={};function ee(e){B=e,m("state",{state:e})}var F=[];function te(e){F.push(e),e(E(innerWidth,innerHeight))}window.addEventListener("resize",()=>{let e=E(innerWidth,innerHeight);F.forEach(t=>t(e))});function ne(e){var o;let t=()=>{m("ready"),e()},n=A();n.ready?n.ready(t):document.readyState==="loading"?document.addEventListener("DOMContentLoaded",t):t(),(o=n.onVisibility)==null||o.call(n,W)}var re={params:p,param(e,t){return e in p?p[e]:t},emit:m,on:D,onFrame:Y,start:ne,cta:K,audio:k,hand:_,onIdle:G,clearIdle:z,registerTarget:X,setState:ee,onResize:te,zones:()=>E(innerWidth,innerHeight),end(e){var t,n;m(e),(n=(t=A()).gameEnd)==null||n.call(t)},qaState(e,t){b[e]=t}},oe={version:1,events:I,get gestures(){return x},get state(){return B},ctaLog:P,audio:()=>k.state,hand:()=>_.state,targets:()=>Z().map(e=>({name:e.name,role:e.role,rect:e.rect(),dom:!!e.el})),gotoState(e){var t;(t=b[e])==null||t.call(b)},states:()=>Object.keys(b)};window.PM=re;window.PM_QA=oe;})();
+</script>
+<script>
+(function () {
+  var Q = [
+    ['Скарбниця порожня. Що робимо?', 'Податки', 'Бенкет', -10, 5],
+    ['Дракон біля воріт!', 'Битва', 'Золото', 15, -5],
+    ['Посли просять миру.', 'Мир', 'Війна', 10, -15],
+    ['Селяни голодують.', 'Хліб', 'Ігнор', 10, -10],
+    ['Принцеса тікає!', 'Шукати', 'Хай іде', 5, -5]
+  ];
+  var bad = PM.param('bad', false);
+  var total = Math.min(PM.param('choices', 3), Q.length);
+  var glory = PM.param('startGlory', 60);
+  var idx = 0, busy = false;
+  var $ = function (id) { return document.getElementById(id); };
+  var knob = $('knob'), slider = $('slider');
+
+  // розкладка: усе в безпечній зоні, яку рахує рантайм
+  PM.onResize(function (z) {
+    var S = Math.min(z.width, z.height);
+    document.documentElement.style.setProperty('--S', S + 'px');
+    var land = z.orientation === 'landscape';
+    document.body.classList.toggle('landscape', land);
+    // landscape: низ найнебезпечніший, тому CTA переїжджає в ліву колонку під питання
+    (land ? document.querySelector('.col.top') : document.querySelector('.col.bottom')).appendChild($('cta'));
+    var s = $('safe').style, r = z.safe;
+    s.left = r.x + 'px'; s.top = r.y + 'px'; s.width = r.w + 'px'; s.height = r.h + 'px';
+    $('hud').style.top = (z.hard[0].h + S * 0.01) + 'px'; // HUD можна в жовтій зоні, не в червоній
+    if (bad) { // навмисно поганий макет: слайдер притиснутий до низу, як у сирому PSD
+      slider.style.position = 'fixed'; slider.style.left = '0'; slider.style.bottom = (-S * 0.05) + 'px';
+    }
+  });
+
+  function setGlory(v) { glory = Math.max(0, Math.min(100, v)); $('glory').firstChild.style.width = glory + '%'; }
+  setGlory(glory);
+
+  function show(i) {
+    $('question').textContent = Q[i][0]; $('optL').textContent = Q[i][1]; $('optR').textContent = Q[i][2];
+    PM.setState('choice' + (i + 1));
+  }
+
+  // підказка: на першому виборі одразу, далі після бездіяльності
+  var hintPhase = 0, stopHint = null, offset = 0;
+  function hintOn() {
+    if (busy) return;
+    PM.hand.show('knob', bad ? { x: 0.5, y: -0.6 } : { x: 0.5, y: 0.5 });
+    var t0 = performance.now();
+    if (stopHint) stopHint();
+    stopHint = PM.onFrame(function (t) {
+      hintPhase = (t - t0) / 1000;
+      moveKnob(Math.sin(hintPhase * 2.2) * 0.25 * trackHalf());
+    });
+  }
+  function hintOff() { PM.hand.hide(); if (stopHint) { stopHint(); stopHint = null; } }
+  function trackHalf() { return (slider.clientWidth - knob.clientWidth) / 2; }
+  function moveKnob(x) { offset = x; knob.style.transform = 'translateX(' + x + 'px)'; }
+
+  // перетягування
+  var drag = null;
+  // тягнути можна з будь-якого місця смуги: кулька «стрибає» під палець (більша зона натиску)
+  slider.addEventListener('pointerdown', function (e) {
+    if (busy) return;
+    hintOff();
+    var h = trackHalf(), r = slider.getBoundingClientRect(), cx = r.left + r.width / 2;
+    moveKnob(Math.max(-h, Math.min(h, e.clientX - cx)));
+    drag = { x0: e.clientX - offset }; slider.setPointerCapture(e.pointerId);
+  });
+  slider.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var h = trackHalf(); moveKnob(Math.max(-h, Math.min(h, e.clientX - drag.x0)));
+  });
+  function release() {
+    if (!drag) return; drag = null;
+    var h = trackHalf();
+    if (Math.abs(offset) > h * 0.35) choose(offset > 0 ? 1 : 0); else moveKnob(0);
+  }
+  slider.addEventListener('pointerup', release);
+  slider.addEventListener('pointercancel', release);
+
+  function choose(side) {
+    busy = true;
+    var q = Q[idx], delta = side ? q[4] : q[3];
+    setGlory(glory + delta);
+    PM.audio.play('choice');
+    PM.emit('choice', { n: idx + 1, side: side ? 'right' : 'left', glory: glory });
+    var res = $('result'); res.textContent = (delta > 0 ? '+' : '') + delta; res.style.display = 'flex';
+    setTimeout(function () {
+      res.style.display = 'none'; moveKnob(0); busy = false; idx++;
+      if (idx >= total) return end();
+      show(idx);
+      PM.onIdle(PM.param('handIdleMs', 3000), hintOn);
+    }, PM.param('resultMs', 2000));
+  }
+
+  function end() {
+    hintOff(); PM.clearIdle(); PM.setState('end');
+    ['safe', 'hud'].forEach(function (id) { $(id).setAttribute('inert', ''); $(id).setAttribute('aria-hidden', 'true'); });
+    $('end').style.display = 'flex'; PM.end('win');
+  }
+
+  $('cta').addEventListener('click', function () { PM.cta('cta'); });
+  $('endcta').addEventListener('click', function () { PM.cta('endcard'); });
+  PM.qaState('end', end);
+
+  PM.start(function () {
+    PM.hand.setup('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTMwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjEzMCI+CiAgPCEtLSDQutGW0L3Rh9C40Log0LLQutCw0LfRltCy0L3QvtCz0L4g0L/QsNC70YzRhtGPOiB4PTM1LCB5PTQg4oaSIGhvdHNwb3Qge3g6MC4zNSwgeTowLjAzfSAtLT4KICA8ZyBmaWxsPSIjRkZGRkZGIiBzdHJva2U9IiMxQjFCMUYiIHN0cm9rZS13aWR0aD0iNSIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICA8cGF0aCBkPSJNMjcgNjAgVjE2IGE4IDggMCAwIDEgMTYgMCBWNTQgbDItNCBhOCA4IDAgMCAxIDE1IDQgbDEtMSBhOCA4IDAgMCAxIDE1IDQgbDEtMSBhOCA4IDAgMCAxIDE1IDUgVjkyIGMwIDE4LTEyIDMyLTMyIDMyIGgtNiBjLTE0IDAtMjItNi0zMC0xOCBMOCA4NCBhOCA4IDAgMCAxIDEzLTEwIHoiLz4KICA8L2c+Cjwvc3ZnPgo=', { x: 0.35, y: 0.06 });
+    show(0);
+    hintOn();
+  });
+})();
+</script>
+</body>
+</html>

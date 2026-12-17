@@ -1,0 +1,20 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Тест: демо-плейбл</title><style>
+*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;background:#101114;color:#eee;font:14px -apple-system,system-ui,sans-serif}
+header{display:flex;gap:10px;align-items:center;padding:12px 16px;flex-wrap:wrap}h1{font-size:15px;margin:0 12px 0 0;font-weight:600}
+.seg{display:inline-flex;gap:2px;padding:3px;border-radius:10px;background:#ffffff0d}.seg button,.re{all:unset;cursor:pointer;padding:6px 12px;border-radius:7px;color:#aaa}
+.seg button.on{background:#ffffff22;color:#fff}.re{background:#ffffff0d}
+main{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:12px}
+.dev{position:relative;overflow:hidden;border-radius:14px;box-shadow:0 0 0 1px #ffffff1a,0 30px 80px -30px #000;background:#000}
+iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0}
+@media (max-width:700px){header{display:none}main{padding:0}.dev{border-radius:0;box-shadow:none}}
+</style></head><body><header><h1>Тест: демо-плейбл</h1><div class="seg" id="seg"></div><button class="re" id="re">↻ З початку</button></header><main id="m"><div class="dev" id="d"><iframe id="f" allow="autoplay"></iframe></div></main>
+<script>
+var V=[["9:16",360,640],["9:19.5",390,844],["4:5",432,540],["3:4",600,800],["16:9",640,360],["19.5:9",844,390]],cur=V[0],n=0,mob=innerWidth<=700;
+var seg=document.getElementById('seg'),f=document.getElementById('f'),d=document.getElementById('d'),m=document.getElementById('m');
+V.forEach(function(v){var b=document.createElement('button');b.textContent=v[0];b.onclick=function(){cur=v;go()};seg.appendChild(b)});
+function fit(){var w=mob?innerWidth:cur[1],h=mob?innerHeight:cur[2],k=mob?1:Math.min((m.clientWidth-24)/w,(m.clientHeight-24)/h,1.6);
+f.style.width=w+'px';f.style.height=h+'px';f.style.transform='scale('+k+')';d.style.width=w*k+'px';d.style.height=h*k+'px'}
+function go(){[].forEach.call(seg.children,function(b){b.className=b.textContent===cur[0]?'on':''});f.src='play.html?r='+(n++);fit()}
+document.getElementById('re').onclick=go;addEventListener('resize',fit);go();
+</script></body></html>
